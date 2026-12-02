@@ -1,9 +1,14 @@
 import unittest
-from datetime import date
+from datetime import date, datetime
 
+from src.exceptions.sru_exception import SRUException
 from src.models.usuarios.atendente import Atendente
+from src.models.usuarios.enfermeiro import Enfermeiro
+from src.models.usuarios.medico import Medico
 from src.models.usuarios.paciente import Paciente
+from src.models.usuarios.profissional_saude import ProfissionalSaude
 from src.models.usuarios.usuario import Usuario
+from src.services.usuario_factory import UsuarioFactory
 
 
 def novo_paciente(**extra):
@@ -19,6 +24,22 @@ def novo_atendente(**extra):
                  matricula="A-001", setor="recepção", senha="segredo")
     dados.update(extra)
     return Atendente(**dados)
+
+
+def novo_medico(**extra):
+    dados = dict(id=3, cpf="11122233344", nome="Dra. Helena", telefone="88999990001",
+                 crm="CRM-CE 12345", especialidade="Clínica Geral",
+                 turno_atendimento="manha", senha="segredo")
+    dados.update(extra)
+    return Medico(**dados)
+
+
+def novo_enfermeiro(**extra):
+    dados = dict(id=4, cpf="22233344455", nome="Enf. Carlos", telefone="88999990002",
+                 coren="COREN-CE 654321", especialidade="Atenção Básica",
+                 turno_atendimento="tarde", senha="segredo")
+    dados.update(extra)
+    return Enfermeiro(**dados)
 
 
 class TestUsuario(unittest.TestCase):
@@ -120,6 +141,90 @@ class TestAtendente(unittest.TestCase):
     def test_paineis_diferentes(self):
         self.assertNotEqual(novo_paciente().exibir_painel(),
                             novo_atendente().exibir_painel())
+
+
+class TestProfissionalSaude(unittest.TestCase):
+    def test_profissional_saude_e_abstrata_e_heranca(self):
+        with self.assertRaises(TypeError):
+            ProfissionalSaude(
+                10, "11122233344", "Teste", "8899",
+                "CRM-CE 12345", "Geral", "manha", "123"
+            )
+        medico = novo_medico()
+        enfermeiro = novo_enfermeiro()
+        self.assertIsInstance(medico, ProfissionalSaude)
+        self.assertIsInstance(medico, Usuario)
+        self.assertIsInstance(enfermeiro, ProfissionalSaude)
+        self.assertIsInstance(enfermeiro, Usuario)
+
+    def test_validacao_crm_e_coren(self):
+        with self.assertRaises(ValueError):
+            novo_medico(crm="")
+        with self.assertRaises(ValueError):
+            novo_medico(crm="INVALIDO")
+        with self.assertRaises(ValueError):
+            novo_enfermeiro(coren="")
+        with self.assertRaises(ValueError):
+            novo_enfermeiro(coren="123")
+
+    def test_validar_horario_atendimento(self):
+        medico_manha = novo_medico(turno_atendimento="manha")
+        enfermeiro_tarde = novo_enfermeiro(turno_atendimento="tarde")
+
+        self.assertTrue(medico_manha.validar_horario_atendimento(datetime(2026, 12, 2, 8, 30)))
+        self.assertFalse(medico_manha.validar_horario_atendimento(datetime(2026, 12, 2, 14, 0)))
+        self.assertTrue(enfermeiro_tarde.validar_horario_atendimento(datetime(2026, 12, 2, 15, 0)))
+        self.assertFalse(enfermeiro_tarde.validar_horario_atendimento(datetime(2026, 12, 2, 9, 0)))
+
+    def test_polimorfismo_procedimento_e_paineis_unicos(self):
+        paciente = novo_paciente()
+        atendente = novo_atendente()
+        medico = novo_medico()
+        enfermeiro = novo_enfermeiro()
+
+        paineis = {
+            paciente.exibir_painel(),
+            atendente.exibir_painel(),
+            medico.exibir_painel(),
+            enfermeiro.exibir_painel(),
+        }
+        self.assertEqual(len(paineis), 4)
+
+        profissionais: list[ProfissionalSaude] = [medico, enfermeiro]
+        resultados = [p.realizar_procedimento("AGD-10") for p in profissionais]
+        self.assertIn("Consulta médica", resultados[0])
+        self.assertIn("Procedimento de enfermagem", resultados[1])
+
+
+class TestUsuarioFactory(unittest.TestCase):
+    def test_cria_todos_os_tipos_e_rejeita_invalido(self):
+        pac = UsuarioFactory.criar("paciente", dict(
+            id=1, cpf="12345678909", nome="Ana", telefone="88999999999",
+            cartao_sus="123456789012345", data_nascimento="2000-05-10",
+            endereco="Rua A, 1", senha="segredo"
+        ))
+        atd = UsuarioFactory.criar("atendente", dict(
+            id=2, cpf="98765432100", nome="Bia", telefone="88988888888",
+            matricula="A-001", setor="recepcao", senha="segredo"
+        ))
+        med = UsuarioFactory.criar("medico", dict(
+            id=3, cpf="11122233344", nome="Dra. Helena", telefone="88999990001",
+            crm="CRM-CE 12345", especialidade="Clínica Geral",
+            turno_atendimento="manha", senha="segredo"
+        ))
+        enf = UsuarioFactory.criar("enfermeiro", dict(
+            id=4, cpf="22233344455", nome="Enf. Carlos", telefone="88999990002",
+            coren="COREN-CE 654321", especialidade="Atenção Básica",
+            turno_atendimento="tarde", senha="segredo"
+        ))
+
+        self.assertIsInstance(pac, Paciente)
+        self.assertIsInstance(atd, Atendente)
+        self.assertIsInstance(med, Medico)
+        self.assertIsInstance(enf, Enfermeiro)
+
+        with self.assertRaises(SRUException):
+            UsuarioFactory.criar("diretor", {"cpf": "55566677788"})
 
 
 if __name__ == "__main__":

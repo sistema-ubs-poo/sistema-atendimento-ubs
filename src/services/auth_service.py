@@ -60,7 +60,7 @@ class AuthService:
                 "Conta de usuário inativa. Procure a recepção da UBS."
             )
 
-        if not usuario.verificar_senha(str(senha)):
+        if not usuario.autenticar(str(senha)):
             raise AutenticacaoException("CPF ou senha inválidos.")
 
         return usuario
