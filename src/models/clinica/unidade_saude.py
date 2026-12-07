@@ -12,7 +12,11 @@ class UnidadeSaude:
 
     Agregação com `Medicamento`: a unidade apenas referencia os
     medicamentos que gerencia. Eles são criados fora e continuam
-    existindo se removidos da unidade."""
+    existindo se removidos da unidade.
+
+    Contrato de medicamento (duck typing, a confirmar na Issue 9):
+    cada objeto precisa ter `quantidade` (int) e `validade` (date).
+    """
 
     def __init__(self, id, cnes: str, nome: str, endereco: str) -> None:
         """Cria a unidade validando o CNES."""
@@ -23,7 +27,7 @@ class UnidadeSaude:
         self._servicos_disponiveis: list[str] = []
         self._medicamentos: list = []
 
-    # ---------- Propriedades (Encapsulamento) ----------
+    # ---------- propriedades ----------
     @property
     def id(self):
         """Identificador da unidade."""
@@ -54,7 +58,7 @@ class UnidadeSaude:
         """Cópia somente leitura dos medicamentos gerenciados."""
         return tuple(self._medicamentos)
 
-    # ---------- Serviços ----------
+    # ---------- serviços ----------
     def adicionar_servico(self, servico: str) -> bool:
         """Adiciona um serviço. Devolve False se já existia (sem duplicar)."""
         if not servico or not str(servico).strip():
@@ -72,7 +76,7 @@ class UnidadeSaude:
         alvo = str(servico).strip().casefold()
         return any(s.casefold() == alvo for s in self._servicos_disponiveis)
 
-    # ---------- Medicamentos (agregação) ----------
+    # ---------- medicamentos (agregação) ----------
     def adicionar_medicamento(self, medicamento) -> None:
         """Passa a gerenciar um medicamento criado fora da unidade."""
         if medicamento is None:
