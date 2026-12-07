@@ -1,4 +1,4 @@
-"""Repositório de agendamentos, com as consultas pedidas na Issue 3."""
+"""Repositório de agendamentos: armazenamento e consultas (sem regra de negócio)."""
 
 from datetime import datetime
 
@@ -47,18 +47,36 @@ class AgendamentoRepository(BaseRepository):
         """Agendamentos com o status informado."""
         return [a for a in self._itens.values() if a.status is status]
 
-    def existe_conflito(
-        self, profissional, data_hora: datetime, paciente=None
-    ) -> bool:
-        """True se há agendamento ativo no mesmo horário para o profissional
-        ou, se `paciente` for informado, para o paciente.
-        Agendamentos cancelados não geram conflito.
+    def conflito(
+        self,
+        profissional,
+        data_hora: datetime,
+        paciente=None,
+        ignorar_id=None,
+    ) -> str | None:
+        """Indica o tipo de conflito de horário.
+
+        Devolve "profissional", "paciente" ou None. Consideram-se apenas
+        agendamentos ativos (não cancelados), e `ignorar_id` permite
+        excluir o próprio agendamento em um reagendamento.
         """
         for a in self._itens.values():
+            if a.id == ignorar_id:
+                continue
             if a.status is StatusAgendamento.CANCELADO or a.data_hora != data_hora:
                 continue
             if a.profissional.id == profissional.id:
-                return True
+                return "profissional"
             if paciente is not None and a.paciente.id == paciente.id:
-                return True
-        return False
+                return "paciente"
+        return None
+
+    def existe_conflito(
+        self,
+        profissional,
+        data_hora: datetime,
+        paciente=None,
+        ignorar_id=None,
+    ) -> bool:
+        """True se `conflito` encontrar qualquer tipo de conflito."""
+        return self.conflito(profissional, data_hora, paciente, ignorar_id) is not None
