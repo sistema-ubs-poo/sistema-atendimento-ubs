@@ -46,9 +46,6 @@ O **SRU** reúne em um só sistema os dados de pacientes, profissionais de saúd
 - O agendamento segue estados (solicitado, confirmado, concluído, cancelado) e não aceita conflito de horário nem cancelamento fora do prazo.
 - A reserva de medicamento só é aceita com estoque disponível, receita dentro da validade e lote não vencido.
 - O prontuário avisa quando um medicamento conflita com uma alergia registrada.
-- O registro profissional de médicos (**CRM**) é obrigatório e deve seguir o formato `CRM-UF 12345` (ex.: `CRM-CE 12345`) ou `12345/UF` (ex.: `12345/CE`), com 4 a 6 dígitos e sigla de UF válida.
-- O registro profissional de enfermeiros (**COREN**) é obrigatório e deve seguir o formato `COREN-UF 123456` (ex.: `COREN-CE 654321`) ou `123456/UF` (ex.: `123456/CE`), com 4 a 7 dígitos e sigla de UF válida.
-- O atendimento clínico valida o turno cadastrado do profissional: `manha` (07:00 às 12:00), `tarde` (13:00 às 18:00) e `noite` (18:00 às 22:00).
 
 ---
 
@@ -102,8 +99,6 @@ sistema-atendimento-ubs/
 │       ├── atendimento_service.py
 │       ├── auth_service.py
 │       └── farmacia_service.py
-|       └── usuario_factory.py
-|
 └── tests/
     └── __init__.py
 ```
