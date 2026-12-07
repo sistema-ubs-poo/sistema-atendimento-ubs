@@ -1,8 +1,17 @@
-"""Agendamento: centro do fluxo de atendimento da UBS (máquina de estados)"""
+"""Agendamento: estado e regras próprias de uma consulta ou visita.
+
+Não conhece repositórios nem services. Orquestração (conflitos, criação
+de triagem, persistência) fica em `AgendamentoService`.
+
+Decisões provisórias (revisáveis pelo grupo):
+- `reagendar()` devolve o agendamento para SOLICITADO, exigindo nova
+  confirmação.
+- Cancelar um agendamento CONFIRMADO exige antecedência mínima de
+  `PRAZO_CANCELAMENTO`. Um SOLICITADO pode ser cancelado a qualquer momento.
+"""
 
 from datetime import datetime, timedelta
 from enum import Enum
-from typing import Callable
 
 from src.exceptions.agendamento_exception import AgendamentoException
 
@@ -34,11 +43,18 @@ class Agendamento:
     """Consulta ou visita agendada entre um paciente e um profissional.
 
     O status só muda pelos métodos da classe. A triagem é composição
-    (0..1): nasce a partir deste agendamento e não existe fora dele.
+    (0..1): só pode ser vinculada a um agendamento confirmado.
     """
 
-    def __init__(self, id, paciente,  profissional, unidade, data_hora: datetime, tipo_atendimento: str, visita_domiciliar: bool = False,
-        triagem_factory: Callable | None = None,
+    def __init__(
+        self,
+        id,
+        paciente,
+        profissional,
+        unidade,
+        data_hora: datetime,
+        tipo_atendimento: str,
+        visita_domiciliar: bool = False,
     ) -> None:
         """Cria um agendamento no status SOLICITADO."""
         self._id = id
@@ -53,9 +69,8 @@ class Agendamento:
         self._status = _S.SOLICITADO
         self._motivo_cancelamento: str | None = None
         self._triagem = None
-        self._triagem_factory = triagem_factory
 
-    # ---------- Propriedades (Encapsulamento) ----------
+    # ---------- propriedades (somente leitura) ----------
     @property
     def id(self):
         """Identificador do agendamento."""
@@ -103,28 +118,13 @@ class Agendamento:
 
     @property
     def triagem(self):
-        """Triagem vinculada (None até ser iniciada)."""
+        """Triagem vinculada (None até ser anexada)."""
         return self._triagem
 
     # ---------- transições de status ----------
     def confirmar(self) -> None:
         """SOLICITADO → CONFIRMADO."""
         self._transicionar(_S.CONFIRMADO, "confirmar")
-
-    def iniciar_triagem(self):
-        """Cria a triagem vinculada. Exige agendamento CONFIRMADO."""
-        if self._status is not _S.CONFIRMADO:
-            raise AgendamentoException(
-                "A triagem só pode ser iniciada em agendamento confirmado."
-            )
-        if self._triagem is not None:
-            raise AgendamentoException("A triagem deste agendamento já foi iniciada.")
-        if self._triagem_factory is None:
-            raise AgendamentoException(
-                "Nenhuma fábrica de triagem configurada para este agendamento."
-            )
-        self._triagem = self._triagem_factory(self)
-        return self._triagem
 
     def concluir(self) -> None:
         """CONFIRMADO → CONCLUIDO."""
@@ -158,6 +158,21 @@ class Agendamento:
             )
         self._data_hora = self._validar_data_hora(nova_data)
         self._status = _S.SOLICITADO
+
+    # ---------- composição: triagem ----------
+    def anexar_triagem(self, triagem) -> None:
+        """Vincula a triagem criada pelo service. Exige CONFIRMADO e
+        ausência de triagem anterior.
+        """
+        if self._status is not _S.CONFIRMADO:
+            raise AgendamentoException(
+                "A triagem só pode ser vinculada a agendamento confirmado."
+            )
+        if self._triagem is not None:
+            raise AgendamentoException("Este agendamento já possui triagem.")
+        if triagem is None:
+            raise ValueError("Informe a triagem a ser vinculada.")
+        self._triagem = triagem
 
     # ---------- internos ----------
     def _transicionar(self, novo: StatusAgendamento, acao: str) -> None:
