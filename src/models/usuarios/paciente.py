@@ -2,9 +2,11 @@
 from datetime import date
 
 from src.models.usuarios.usuario import Usuario
+from src.models.mixins.notificavel_mixin import Notificavel
+from src.models.usuarios.usuario import Usuario
 
 
-class Paciente(Usuario):
+class Paciente(Usuario, Notificavel):
     """Usuário que solicita agendamentos e reserva medicamentos.
 
     Os métodos que dependem de services recebem o service por parâmetro
@@ -77,6 +79,7 @@ class Paciente(Usuario):
         self._prontuario = valor
 
     # ---------- comportamento ----------
+    
     def calcular_idade(self, hoje=None):
         """Idade em anos completos (considera se já fez aniversário)."""
         hoje = hoje or date.today()
@@ -107,3 +110,14 @@ class Paciente(Usuario):
             "Ações: solicitar agendamento, cancelar agendamento, "
             "reservar medicamento"
         )
+
+       # ---------- notificações (Observer) ----------
+
+    @property
+    def caixa_de_entrada(self) -> tuple[str, ...]:
+        """Cópia somente leitura das mensagens recebidas."""
+        return tuple(self._caixa_entrada)
+
+    def receber_notificacao(self, mensagem: str) -> None:
+        """Guarda a mensagem na caixa de entrada."""
+        self._caixa_entrada.append(str(mensagem))
