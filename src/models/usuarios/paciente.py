@@ -1,7 +1,6 @@
 """Paciente: o cidadão atendido na UBS."""
 from datetime import date
 
-from src.models.usuarios.usuario import Usuario
 from src.models.mixins.notificavel_mixin import Notificavel
 from src.models.usuarios.usuario import Usuario
 
@@ -11,6 +10,9 @@ class Paciente(Usuario, Notificavel):
 
     Os métodos que dependem de services recebem o service por parâmetro
     (Inversão de Dependência), sem importar a camada de cima.
+
+    MRO: Paciente → Usuario → Notificavel → ABC → object. `Usuario` não
+    define `receber_notificacao`, então não há ambiguidade.
     """
 
     def __init__(self, id, cpf, nome, telefone, cartao_sus, data_nascimento,
@@ -23,6 +25,7 @@ class Paciente(Usuario, Notificavel):
         self._endereco = endereco
         self._mobilidade_reduzida = bool(mobilidade_reduzida)
         self._prontuario = prontuario
+        self._caixa_entrada: list[str] = []
 
     # ---------- propriedades ----------
     @property
@@ -78,8 +81,17 @@ class Paciente(Usuario, Notificavel):
     def prontuario(self, valor):
         self._prontuario = valor
 
+    # ---------- notificações (Observer) ----------
+    @property
+    def caixa_de_entrada(self) -> tuple[str, ...]:
+        """Cópia somente leitura das mensagens recebidas."""
+        return tuple(self._caixa_entrada)
+
+    def receber_notificacao(self, mensagem: str) -> None:
+        """Guarda a mensagem na caixa de entrada."""
+        self._caixa_entrada.append(str(mensagem))
+
     # ---------- comportamento ----------
-    
     def calcular_idade(self, hoje=None):
         """Idade em anos completos (considera se já fez aniversário)."""
         hoje = hoje or date.today()
@@ -110,14 +122,3 @@ class Paciente(Usuario, Notificavel):
             "Ações: solicitar agendamento, cancelar agendamento, "
             "reservar medicamento"
         )
-
-       # ---------- notificações (Observer) ----------
-
-    @property
-    def caixa_de_entrada(self) -> tuple[str, ...]:
-        """Cópia somente leitura das mensagens recebidas."""
-        return tuple(self._caixa_entrada)
-
-    def receber_notificacao(self, mensagem: str) -> None:
-        """Guarda a mensagem na caixa de entrada."""
-        self._caixa_entrada.append(str(mensagem))
