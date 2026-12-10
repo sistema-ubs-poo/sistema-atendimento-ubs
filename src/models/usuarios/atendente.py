@@ -1,6 +1,7 @@
 """Atendente: equipe de recepção e farmácia."""
 import unicodedata
 
+from src.models.mixins.notificavel_mixin import Notificavel
 from src.models.usuarios.usuario import Usuario
 
 SETORES = ("recepcao", "farmacia")
@@ -14,7 +15,7 @@ def _normalizar(texto):
     return sem_acento.strip().lower()
 
 
-class Atendente(Usuario):
+class Atendente(Usuario, Notificavel):
     """Usuário administrativo que confirma agendamentos e cuida da farmácia."""
 
     def __init__(self, id, cpf, nome, telefone, matricula, setor,
@@ -23,7 +24,18 @@ class Atendente(Usuario):
         super().__init__(id, cpf, nome, telefone, senha, senha_hash, ativo)
         self.matricula = matricula
         self.setor = setor
+        self._caixa_entrada: list[str] = []
 
+    # ---------- notificações (Observer) ----------
+    @property
+    def caixa_de_entrada(self) -> tuple[str, ...]:
+        """Cópia somente leitura das mensagens recebidas."""
+        return tuple(self._caixa_entrada)
+
+    def receber_notificacao(self, mensagem: str) -> None:
+        """Guarda a mensagem na caixa de entrada."""
+        self._caixa_entrada.append(str(mensagem))
+        
     @property
     def matricula(self):
         """Matrícula do atendente."""

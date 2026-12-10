@@ -1,11 +1,19 @@
 import tempfile
 import unittest
 from pathlib import Path
+from datetime import datetime
+from types import SimpleNamespace
 
 from src.repositories import persistencia_json
 from src.repositories.base_repository import BaseRepository
 from src.repositories.persistencia_json import RepositorioJson
 from src.repositories.repositorio_em_memoria import RepositorioEmMemoria
+from src.models.clinica.agendamento import Agendamento, StatusAgendamento
+from src.repositories.agendamento_repository import AgendamentoRepository
+from src.repositories.base_repository import BaseRepository
+
+S = StatusAgendamento
+HORA = datetime(2030, 1, 1, 8)
 
 
 class Pessoa:
