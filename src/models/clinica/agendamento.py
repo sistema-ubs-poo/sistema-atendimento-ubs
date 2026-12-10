@@ -40,7 +40,7 @@ class Agendamento(NotificavelMixin):
 
     O status só muda pelos métodos da classe. A triagem é composição
     (0..1): só pode ser vinculada a um agendamento confirmado. Os
-    observadores são notificados em confirmar, cancelar e reagendar.
+    observadores são notificados em confirmar, concluir, cancelar e reagendar.
     """
 
     def __init__(
@@ -129,8 +129,12 @@ class Agendamento(NotificavelMixin):
         )
 
     def concluir(self) -> None:
-        """CONFIRMADO → CONCLUIDO."""
+        """CONFIRMADO → CONCLUIDO. Notifica os observadores."""
         self._transicionar(_S.CONCLUIDO, "concluir")
+        self.notificar(
+            f"Seu agendamento {self._id} de "
+            f"{self._formatar_data(self._data_hora)} foi concluído."
+        )
 
     def cancelar(self, motivo: str) -> None:
         """SOLICITADO ou CONFIRMADO → CANCELADO. Exige motivo não vazio.

@@ -18,7 +18,7 @@ class AtendimentoService:
             raise TypeError("A estratégia deve implementar Priorizavel.")
         self._repositorio = repositorio
         self._estrategia_prioridade = estrategia_prioridade
-        self._chegadas: dict[object, None] = {}
+        self._chegadas: dict[object, datetime] = {}
         self._prioridades: dict[object, int] = {}
 
     def registrar_chegada(self, agendamento_id):
@@ -28,7 +28,7 @@ class AtendimentoService:
             raise AgendamentoException(
                 "A chegada só pode ser registrada para agendamento confirmado."
             )
-        self._chegadas.setdefault(agendamento_id, None)
+        self._chegadas.setdefault(agendamento_id, datetime.now())
         return agendamento
 
     def realizar_triagem(self, agendamento_id, enfermeiro: ProfissionalSaude, dados):
@@ -79,19 +79,30 @@ class AtendimentoService:
 
         return sorted(
             fila,
-            key=lambda agendamento: self._prioridades[agendamento.id],
-            reverse=True,
+            key=lambda agendamento: (
+                -self._prioridades[agendamento.id],
+                self._chegadas[agendamento.id],
+            ),
         )
 
     def atender(self, agendamento_id, profissional: ProfissionalSaude):
         """Executa o procedimento profissional e conclui o agendamento."""
         agendamento = self._buscar_agendamento(agendamento_id)
         self._validar_profissional(profissional)
-        self._exigir_chegada(agendamento_id)
         if agendamento.status is not StatusAgendamento.CONFIRMADO:
             raise AgendamentoException(
-                "Só é possível atender um agendamento confirmado."
+                "Não é possível atender o agendamento "
+                f"{agendamento_id} com status {agendamento.status.value}; "
+                "somente agendamentos confirmados podem ser atendidos."
             )
+        hoje = datetime.now().date()
+        if agendamento.data_hora.date() != hoje:
+            raise AgendamentoException(
+                f"O agendamento {agendamento_id} está marcado para "
+                f"{agendamento.data_hora.date().strftime('%d/%m/%Y')}; "
+                f"o atendimento só pode ser realizado em {hoje.strftime('%d/%m/%Y')}."
+            )
+        self._exigir_chegada(agendamento_id)
         if agendamento.triagem is None:
             raise AgendamentoException(
                 "O agendamento precisa de triagem antes do atendimento."
