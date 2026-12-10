@@ -90,7 +90,9 @@ class Triagem:
             pressao_arterial = agendamento
             agendamento = agendamento_final
 
-        if agendamento is None:
+        if agendamento is None or isinstance(
+            agendamento, (str, bytes, int, float, bool)
+        ):
             raise ValueError("A triagem não pode existir sem um agendamento.")
 
         self._id = id
@@ -156,13 +158,6 @@ class Triagem:
         except (TypeError, ValueError):
             resultado = metodo(self, paciente)
 
-        if isinstance(resultado, ClassificacaoRisco):
-            self._classificacao_risco = resultado
-        elif isinstance(resultado, str):
-            try:
-                self._classificacao_risco = self._validar_classificacao(resultado)
-            except ValueError:
-                pass
         return resultado
 
     @classmethod
@@ -202,10 +197,6 @@ class Triagem:
     def _validar_classificacao(valor) -> ClassificacaoRisco:
         if isinstance(valor, ClassificacaoRisco):
             return valor
-        if isinstance(valor, str):
-            normalizado = valor.strip().upper()
-            try:
-                return ClassificacaoRisco(normalizado)
-            except ValueError:
-                pass
-        raise ValueError("A classificação de risco é inválida.")
+        raise ValueError(
+            "A classificação de risco deve ser um valor de ClassificacaoRisco."
+        )
