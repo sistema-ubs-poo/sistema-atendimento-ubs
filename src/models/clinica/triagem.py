@@ -49,6 +49,8 @@ class Triagem:
         Também aceita, por compatibilidade, os dados clínicos antes do
         agendamento em chamadas posicionais.
         """
+        if "id" in kwargs:
+            id = kwargs.pop("id")
         if "agendamento" in kwargs:
             agendamento = kwargs.pop("agendamento")
         for nome in kwargs:
@@ -129,10 +131,12 @@ class Triagem:
     def classificacao_risco(self) -> ClassificacaoRisco:
         return self._classificacao_risco
 
-    def calcular_prioridade(self, estrategia):
+    def calcular_prioridade(self, estrategia, paciente=None):
         """Delega o cálculo para a estratégia informada."""
         if estrategia is None:
             raise ValueError("Informe uma estratégia de prioridade.")
+        if paciente is None:
+            paciente = getattr(self._agendamento, "paciente", None)
 
         metodo = getattr(estrategia, "calcular_prioridade", None)
         if metodo is None:
@@ -142,11 +146,15 @@ class Triagem:
 
         try:
             assinatura = inspect.signature(metodo)
-            assinatura.bind(self)
+            try:
+                assinatura.bind(self, paciente)
+            except TypeError:
+                assinatura.bind(self)
+                resultado = metodo(self)
+            else:
+                resultado = metodo(self, paciente)
         except (TypeError, ValueError):
-            resultado = metodo()
-        else:
-            resultado = metodo(self)
+            resultado = metodo(self, paciente)
 
         if isinstance(resultado, ClassificacaoRisco):
             self._classificacao_risco = resultado
