@@ -168,6 +168,22 @@ class Agendamento(NotificavelMixin):
         )
 
     # ---------- composição: triagem ----------
+    def iniciar_triagem(self, triagem=None, **dados) -> object:
+        """Cria ou vincula a triagem no agendamento confirmado.
+
+        Quando os dados clínicos são informados, a Triagem é criada aqui
+        para preservar o controle da composição no próprio Agendamento.
+        """
+        if triagem is None:
+            from src.models.clinica.triagem import Triagem
+
+            triagem = Triagem(
+                id=dados.pop("id", self._id),
+                agendamento=self,
+                **dados,
+            )
+        return triagem if self.anexar_triagem(triagem) is None else triagem
+
     def anexar_triagem(self, triagem) -> None:
         """Vincula a triagem criada pelo service. Exige CONFIRMADO e
         ausência de triagem anterior.

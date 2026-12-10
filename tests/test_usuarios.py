@@ -2,6 +2,10 @@ import unittest
 from datetime import date, datetime
 
 from src.exceptions.sru_exception import SRUException
+from src.exceptions.autenticacao_exception import AutenticacaoException
+from src.exceptions.agendamento_exception import AgendamentoException
+from src.models.clinica.agendamento import Agendamento
+from src.models.clinica.triagem import ClassificacaoRisco
 from src.models.usuarios.atendente import Atendente
 from src.models.usuarios.enfermeiro import Enfermeiro
 from src.models.usuarios.medico import Medico
@@ -194,6 +198,57 @@ class TestProfissionalSaude(unittest.TestCase):
         resultados = [p.realizar_procedimento("AGD-10") for p in profissionais]
         self.assertIn("Consulta médica", resultados[0])
         self.assertIn("Procedimento de enfermagem", resultados[1])
+
+    def test_enfermeiro_registra_triagem_em_agendamento_confirmado(self):
+        paciente = novo_paciente()
+        medico = novo_medico()
+        enfermeiro = novo_enfermeiro()
+        agendamento = Agendamento(
+            id=1,
+            paciente=paciente,
+            profissional=medico,
+            unidade=object(),
+            data_hora=datetime(2026, 12, 15, 9, 0),
+            tipo_atendimento="consulta",
+        )
+        agendamento.confirmar()
+
+        triagem = enfermeiro.registrar_triagem(
+            agendamento,
+            "120/80",
+            36.5,
+            98,
+            "Febre",
+            ClassificacaoRisco.AMARELO,
+        )
+
+        self.assertIs(agendamento.triagem, triagem)
+        self.assertIs(triagem.classificacao_risco, ClassificacaoRisco.AMARELO)
+        self.assertIn("Acolhimento", enfermeiro.realizar_procedimento(agendamento))
+
+    def test_triagem_exige_agendamento_confirmado_e_perfil_enfermeiro(self):
+        paciente = novo_paciente()
+        medico = novo_medico()
+        enfermeiro = novo_enfermeiro()
+        agendamento = Agendamento(
+            id=2,
+            paciente=paciente,
+            profissional=medico,
+            unidade=object(),
+            data_hora=datetime(2026, 12, 15, 10, 0),
+            tipo_atendimento="consulta",
+        )
+
+        with self.assertRaises(AgendamentoException):
+            enfermeiro.registrar_triagem(
+                agendamento, "120/80", 36.5, 98, "Dor",
+                ClassificacaoRisco.VERDE,
+            )
+        with self.assertRaises(AutenticacaoException):
+            medico.registrar_triagem(
+                agendamento, "120/80", 36.5, 98, "Dor",
+                ClassificacaoRisco.VERDE,
+            )
 
 
 class TestUsuarioFactory(unittest.TestCase):

@@ -3,6 +3,10 @@
 import re
 from typing import Any
 
+from src.exceptions.autenticacao_exception import AutenticacaoException
+from src.exceptions.agendamento_exception import AgendamentoException
+from src.models.clinica.agendamento import Agendamento, StatusAgendamento
+from src.models.clinica.triagem import Triagem
 from src.models.usuarios.profissional_saude import ProfissionalSaude
 
 
@@ -70,8 +74,9 @@ class Enfermeiro(ProfissionalSaude):
         """Realiza o procedimento de enfermagem / acolhimento associado ao agendamento."""
         agendamento_id = getattr(agendamento, "id", agendamento)
         return (
-            f"Procedimento de enfermagem ({self.especialidade}) realizado pelo(a) Enf. "
-            f"{self.nome} [{self.coren}] no agendamento {agendamento_id}."
+            f"Procedimento de enfermagem ({self.especialidade}) - "
+            f"Acolhimento realizado pelo(a) Enf. {self.nome} "
+            f"[{self.coren}] no agendamento {agendamento_id}."
         )
 
     def exibir_painel(self) -> str:
@@ -83,6 +88,70 @@ class Enfermeiro(ProfissionalSaude):
             f"Ações: Realizar acolhimento, registrar triagem, executar procedimento de enfermagem"
         )
 
-    def registrar_triagem(self, agendamento: Any, dados_triagem: dict[str, Any], **kwargs: Any) -> Any:
-        """Registra a triagem clínica do paciente (implementação na Issue 5)."""
-        raise NotImplementedError("Registro de triagem será implementado na Issue 5.")
+    def registrar_triagem(
+        self,
+        agendamento: Any,
+        pa: Any = None,
+        temp: Any = None,
+        saturacao: Any = None,
+        sintomas: Any = None,
+        classificacao_risco: Any = None,
+        **kwargs: Any,
+    ) -> Any:
+        """Registra o acolhimento em um agendamento confirmado.
+
+        Aceita os dados separadamente ou em um dicionário:
+        `dados_triagem={"pa": ..., "temp": ..., "saturacao": ...,
+        "sintomas": ..., "classificacao_risco": ...}`.
+        """
+        if not isinstance(self, Enfermeiro):
+            raise AutenticacaoException(
+                "Acesso não autorizado: somente enfermeiros registram triagem."
+            )
+        if not isinstance(agendamento, Agendamento):
+            raise AgendamentoException("O agendamento informado é inválido.")
+        if agendamento.status is not StatusAgendamento.CONFIRMADO:
+            raise AgendamentoException(
+                "A triagem só pode ser registrada em agendamento confirmado."
+            )
+
+        dados_triagem = kwargs.pop("dados_triagem", None)
+        if dados_triagem is not None:
+            if not isinstance(dados_triagem, dict):
+                raise ValueError("Os dados da triagem devem ser um dicionário.")
+            pa = dados_triagem.get("pa", dados_triagem.get("pressao_arterial", pa))
+            temp = dados_triagem.get("temp", dados_triagem.get("temperatura", temp))
+            saturacao = dados_triagem.get(
+                "saturacao",
+                dados_triagem.get("saturacao_o2", saturacao),
+            )
+            sintomas = dados_triagem.get("sintomas", dados_triagem.get("sintomas_relatados", sintomas))
+            classificacao_risco = dados_triagem.get(
+                "classificacao_risco",
+                classificacao_risco,
+            )
+
+        pa = kwargs.pop("pressao_arterial", pa)
+        temp = kwargs.pop("temperatura", temp)
+        saturacao = kwargs.pop("saturacao_o2", saturacao)
+        sintomas = kwargs.pop("sintomas_relatados", sintomas)
+        classificacao_risco = kwargs.pop(
+            "risco",
+            kwargs.pop("classificacao", classificacao_risco),
+        )
+        if kwargs:
+            campo = next(iter(kwargs))
+            raise ValueError(f"Campo de triagem desconhecido: {campo}")
+
+        triagem = Triagem(
+            id=agendamento.id,
+            agendamento=agendamento,
+            pressao_arterial=pa,
+            temperatura=temp,
+            saturacao_o2=saturacao,
+            sintomas_relatados=sintomas,
+            classificacao_risco=classificacao_risco,
+        )
+        agendamento.iniciar_triagem(triagem)
+        self.realizar_procedimento(agendamento)
+        return triagem
