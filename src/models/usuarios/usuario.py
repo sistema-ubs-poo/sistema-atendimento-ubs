@@ -117,6 +117,14 @@ class Usuario(ABC):
         """Inativa a conta do usuário."""
         self._ativo = False
 
+    def registrar_triagem(self, *args, **kwargs):
+        """Bloqueia o registro de triagem fora do perfil enfermeiro."""
+        from src.exceptions.autenticacao_exception import AutenticacaoException
+
+        raise AutenticacaoException(
+            "Acesso não autorizado: somente enfermeiros registram triagem."
+        )
+
     @abstractmethod
     def exibir_painel(self):
         """Devolve o texto do painel do perfil (cada perfil faz o seu)."""
