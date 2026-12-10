@@ -4,6 +4,7 @@ from abc import abstractmethod
 from datetime import datetime
 from typing import Any
 
+from src.exceptions.autenticacao_exception import AutenticacaoException
 from src.models.usuarios.usuario import Usuario
 
 
@@ -87,6 +88,23 @@ class ProfissionalSaude(Usuario):
             raise TypeError("O parâmetro data_hora deve ser uma instância de datetime.")
         hora_inicio, hora_fim = self.TURNOS_VALIDOS[self._turno_atendimento]
         return hora_inicio <= data_hora.hour < hora_fim
+
+    def registrar_triagem(
+        self,
+        agendamento: Any,
+        pa: Any = None,
+        temp: Any = None,
+        saturacao: Any = None,
+        sintomas: Any = None,
+        classificacao_risco: Any = None,
+        **kwargs: Any,
+    ) -> Any:
+        """Recusa o registro de triagem por profissionais sem essa atribuição."""
+        del pa, temp, saturacao, sintomas, classificacao_risco, kwargs
+        raise AutenticacaoException(
+            "Acesso não autorizado: somente enfermeiros registram triagem "
+            f"do agendamento {getattr(agendamento, 'id', 'informado')}."
+        )
 
     @abstractmethod
     def realizar_procedimento(self, agendamento: Any) -> str:

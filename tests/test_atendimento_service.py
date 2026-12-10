@@ -2,6 +2,7 @@ from datetime import date, datetime
 
 import pytest
 
+from src.exceptions.autenticacao_exception import AutenticacaoException
 from src.exceptions.agendamento_exception import AgendamentoException
 from src.models.clinica.agendamento import Agendamento, StatusAgendamento
 from src.models.clinica.triagem import ClassificacaoRisco
@@ -120,6 +121,45 @@ def test_atender_executa_procedimento_e_conclui():
 
     assert "Consulta médica" in resultado
     assert agendamento.status is StatusAgendamento.CONCLUIDO
+
+
+def test_medico_nao_pode_registrar_triagem():
+    agendamento, dados = novo_agendamento(1, ClassificacaoRisco.AMARELO)
+    service = novo_service(agendamento)
+    service.registrar_chegada(agendamento.id)
+
+    with pytest.raises(AutenticacaoException, match="somente enfermeiros"):
+        service.realizar_triagem(agendamento.id, novo_medico(), dados)
+
+    assert agendamento.triagem is None
+
+
+def test_atender_invoca_procedimento_polimorficamente_para_medico_e_enfermeiro():
+    agendamento_enfermeiro, dados_enfermeiro = novo_agendamento(
+        1, ClassificacaoRisco.VERDE
+    )
+    agendamento_medico, dados_medico = novo_agendamento(
+        2, ClassificacaoRisco.AMARELO
+    )
+    service = novo_service(agendamento_enfermeiro, agendamento_medico)
+    enfermeiro = novo_enfermeiro()
+
+    for agendamento, dados in (
+        (agendamento_enfermeiro, dados_enfermeiro),
+        (agendamento_medico, dados_medico),
+    ):
+        service.registrar_chegada(agendamento.id)
+        service.realizar_triagem(agendamento.id, enfermeiro, dados)
+
+    resultado_enfermeiro = service.atender(
+        agendamento_enfermeiro.id, enfermeiro
+    )
+    resultado_medico = service.atender(
+        agendamento_medico.id, novo_medico()
+    )
+
+    assert "Procedimento de enfermagem" in resultado_enfermeiro
+    assert "Consulta médica" in resultado_medico
 
 
 def test_triagem_e_atendimento_exigem_chegada():

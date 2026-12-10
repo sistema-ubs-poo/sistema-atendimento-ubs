@@ -43,11 +43,12 @@ class AtendimentoService:
         if not isinstance(dados, dict):
             raise TypeError("Os dados da triagem devem ser informados em um dicionário.")
 
-        triagem = agendamento.iniciar_triagem(**dados)
+        triagem = enfermeiro.registrar_triagem(
+            agendamento, dados_triagem=dados
+        )
         prioridade = triagem.calcular_prioridade(
             self._estrategia_prioridade, agendamento.paciente
         )
-        enfermeiro.realizar_procedimento(agendamento)
         self._prioridades[agendamento_id] = prioridade
         self._repositorio.salvar(agendamento)
         return triagem
