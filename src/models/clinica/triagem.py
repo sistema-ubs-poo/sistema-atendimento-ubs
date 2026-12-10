@@ -114,5 +114,5 @@ class Triagem:
             raise ValueError("A classificação de risco deve ser um valor do enum.")
         self._classificacao_risco = valor
 
-    def calcular_prioridade(self, estrategia):
-        return estrategia.calcular_prioridade(self)
+    def calcular_prioridade(self, estrategia, paciente):
+        return estrategia.calcular(self, paciente)

@@ -57,12 +57,12 @@ def test_agendamento_e_dono_de_no_maximo_uma_triagem():
 
     assert triagem.agendamento is agendamento
     assert agendamento.triagem is triagem
-    with pytest.raises(ValueError, match="já possui uma triagem"):
+    with pytest.raises(ValueError, match="já possui triagem"):
         criar_triagem(agendamento=agendamento)
 
 
 def test_triagem_exige_agendamento():
-    with pytest.raises(ValueError, match="vinculada a um agendamento"):
+    with pytest.raises(ValueError, match="relacionada a um agendamento"):
         criar_triagem(agendamento=None)
 
 
@@ -70,8 +70,10 @@ def test_calcular_prioridade_delega_para_estrategia():
     triagem = criar_triagem()
 
     class Estrategia:
-        def calcular_prioridade(self, triagem_recebida):
+        def calcular(self, triagem_recebida, paciente_recebido):
             assert triagem_recebida is triagem
-            return "prioridade calculada"
+            assert paciente_recebido is paciente
+            return 100
 
-    assert triagem.calcular_prioridade(Estrategia()) == "prioridade calculada"
+    paciente = SimpleNamespace()
+    assert triagem.calcular_prioridade(Estrategia(), paciente) == 100
