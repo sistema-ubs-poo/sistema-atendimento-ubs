@@ -125,6 +125,30 @@ class Usuario(ABC):
             "Acesso não autorizado: somente enfermeiros registram triagem."
         )
 
+    def emitir_receita(self, *args, **kwargs):
+        """Impede a emissão de receitas por perfis não autorizados."""
+        from src.exceptions.autenticacao_exception import AutenticacaoException
+
+        raise AutenticacaoException(
+            "Acesso não autorizado: somente médicos podem emitir receitas."
+        )
+
+    def solicitar_exame(self, *args, **kwargs):
+        """Impede a solicitação de exames por perfis não autorizados."""
+        from src.exceptions.autenticacao_exception import AutenticacaoException
+
+        raise AutenticacaoException(
+            "Acesso não autorizado: somente médicos podem solicitar exames."
+        )
+
+    def encaminhar_especialista(self, *args, **kwargs):
+        """Impede encaminhamentos por perfis não autorizados."""
+        from src.exceptions.autenticacao_exception import AutenticacaoException
+
+        raise AutenticacaoException(
+            "Acesso não autorizado: somente médicos podem encaminhar pacientes."
+        )
+
     @abstractmethod
     def exibir_painel(self):
         """Devolve o texto do painel do perfil (cada perfil faz o seu)."""
