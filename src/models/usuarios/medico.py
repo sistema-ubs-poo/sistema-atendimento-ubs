@@ -2,8 +2,12 @@
 
 import re
 from typing import Any
+from datetime import date
 
 from src.models.usuarios.profissional_saude import ProfissionalSaude
+from src.exceptions.autenticacao_exception import AutenticacaoException
+from src.models.clinica.prontuario import Prontuario
+from src.services.documento_factory import DocumentoClinicoFactory
 
 
 class Medico(ProfissionalSaude):
@@ -81,16 +85,92 @@ class Medico(ProfissionalSaude):
             f"Ações: Realizar consulta, emitir receita, solicitar exame, encaminhar especialista"
         )
 
-    def emitir_receita(self, prontuario: Any, medicamentos: list[Any], **kwargs: Any) -> Any:
-        """Emite uma receita médica vinculada ao prontuário (implementação na Issue 8)."""
-        raise NotImplementedError("Emissão de receita médica será implementada na Issue 8.")
+    def _validar_emissao(self, prontuario: Prontuario) -> None:
+        """Valida as condições necessárias para emitir um documento."""
+        if not self.ativo:
+            raise AutenticacaoException(
+                "Acesso não autorizado: médico inativo não pode emitir documentos."
+            )
 
-    def solicitar_exame(self, prontuario: Any, tipo_exame: str, **kwargs: Any) -> Any:
-        """Gera uma solicitação de exame clínico (implementação na Issue 8)."""
-        raise NotImplementedError("Solicitação de exame será implementada na Issue 8.")
+        if not isinstance(prontuario, Prontuario):
+            raise TypeError("É necessário informar um prontuário válido.")
+
+    @staticmethod
+    def _proximo_id_documento(prontuario: Prontuario) -> int:
+        """Gera um ID com base nos documentos existentes."""
+        ids = [
+            documento.id
+            for documento in prontuario.documentos
+            if isinstance(documento.id, int)
+            and not isinstance(documento.id, bool)
+        ]
+
+        return max(ids, default=0) + 1
+
+    def _criar_e_registrar_documento(
+        self,
+        prontuario: Prontuario,
+        tipo: str,
+        **dados: Any,
+    ) -> Any:
+        """Cria um documento pela fábrica e adiciona ao prontuário."""
+        self._validar_emissao(prontuario)
+
+        dados_comuns = {
+            "id": dados.pop("id", self._proximo_id_documento(prontuario)),
+            "data_emissao": dados.pop("data_emissao", date.today()),
+            "observacoes": dados.pop("observacoes", ""),
+            "profissional_emissor": self,
+        }
+
+        documento = DocumentoClinicoFactory.criar_documento(
+            tipo,
+            **dados_comuns,
+            **dados,
+        )
+
+        prontuario.adicionar_documento(documento)
+
+        return documento
+
+    def emitir_receita(
+        self,
+        prontuario: Any,
+        medicamentos: list[Any],
+        **kwargs: Any,
+    ) -> Any:
+        """Emite uma receita médica e adiciona ao prontuário."""
+        return self._criar_e_registrar_documento(
+            prontuario,
+            "receita",
+            medicamentos_prescritos=medicamentos,
+            **kwargs,
+        )
+
+    def solicitar_exame(
+        self,
+        prontuario: Any,
+        tipo_exame: str,
+        **kwargs: Any,
+    ) -> Any:
+        """Emite uma solicitação de exame e adiciona ao prontuário."""
+        return self._criar_e_registrar_documento(
+            prontuario,
+            "solicitacao_exame",
+            tipo_exame=tipo_exame,
+            **kwargs,
+        )
 
     def encaminhar_especialista(
-        self, prontuario: Any, especialidade_destino: str, **kwargs: Any
+        self,
+        prontuario: Any,
+        especialidade_destino: str,
+        **kwargs: Any,
     ) -> Any:
-        """Gera um encaminhamento para especialista (implementação na Issue 8)."""
-        raise NotImplementedError("Encaminhamento para especialista será implementada na Issue 8.")
+        """Emite um encaminhamento e adiciona ao prontuário."""
+        return self._criar_e_registrar_documento(
+            prontuario,
+            "encaminhamento",
+            especialidade_destino=especialidade_destino,
+            **kwargs,
+        )
