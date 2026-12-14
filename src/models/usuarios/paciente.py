@@ -24,7 +24,14 @@ class Paciente(Usuario, Notificavel):
         self.data_nascimento = data_nascimento
         self._endereco = endereco
         self._mobilidade_reduzida = bool(mobilidade_reduzida)
-        self._prontuario = prontuario
+        self._prontuario = None
+
+        if prontuario is None:
+            from ..clinica.prontuario import Prontuario
+            Prontuario(self)
+        else:
+            self.prontuario = prontuario
+
         self._caixa_entrada: list[str] = []
 
     # ---------- propriedades ----------
@@ -74,11 +81,23 @@ class Paciente(Usuario, Notificavel):
 
     @property
     def prontuario(self):
-        """Prontuário do paciente (pode ser None até a Issue 7)."""
+        """Prontuário do paciente (composição 1 para 1)."""
         return self._prontuario
 
     @prontuario.setter
     def prontuario(self, valor):
+        """Define um prontuário pertencente a este paciente."""
+        from ..clinica.prontuario import Prontuario
+
+        if not isinstance(valor, Prontuario):
+            raise TypeError("O prontuário deve ser uma instância de Prontuario.")
+
+        if valor.paciente is not self:
+            raise ValueError("O prontuário deve pertencer a este paciente.")
+
+        if valor.substituido:
+            raise ValueError("Não é possível associar um prontuário substituído.")
+
         self._prontuario = valor
 
     # ---------- notificações (Observer) ----------
